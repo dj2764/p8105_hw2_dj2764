@@ -10,6 +10,7 @@ output: github_document
 library(tidyverse)
 library(readxl)
 library(lubridate)
+library(janitor)
 ```
 
 ## Load & check 'pols-month.csv'
@@ -129,4 +130,135 @@ p1_max  <- max(final_df$year, na.rm = TRUE)
 ```
 
 We combine three monthly datasets: `pols-month` (political composition and the sitting president’s party), `snp` (S&P closing values), and `unemployment` (U.S. monthly unemployment rates). After cleaning and merging by `year` and `month`, the final dataset has **`r nrow(final_df)`** observations and **`r ncol(final_df)`** variables, spanning **`r min(final_df$year, na.rm = TRUE)`**–**`r max(final_df$year, na.rm = TRUE)`**. Key variables include **`year`**, **`month`**, **`president`** (party of the sitting president), **`close`** (500 close), and **`unemployment_rate`** (percent). This tidy monthly panel aligns political context with labor-market conditions and equity-market levels, facilitating downstream visualization and modeling.
+
+
+
+# Problem 2
+
+## Import & clean 'Mr. Trash Wheel'
+```{r message=FALSE}
+mr_trash_wheel <- read_excel(
+  "./data/202409 Trash Wheel Collection Data.xlsx",
+  sheet = "Mr. Trash Wheel",
+  skip = 1
+) %>%
+  clean_names() %>%
+  select(-starts_with("...")) %>%                 # 去掉无名空列
+  filter(!is.na(dumpster)) %>%
+  mutate(
+    date = as.Date(date),                         # 只保留日期
+    # 如果没有 sports_balls 这列，填 NA_integer_
+    sports_balls = if ("sports_balls" %in% names(.)) as.integer(round(sports_balls)) else NA_integer_,
+    source = "Mr. Trash Wheel"
+  ) %>%
+  select(-any_of(c("month","year")))              # 安全移除（不存在也不报错）
+
+head(mr_trash_wheel)
+```
+
+
+## Import & clean 'Professor Trash Wheel'
+```{r}
+prof_trash_wheel <- read_excel(
+  "./data/202409 Trash Wheel Collection Data.xlsx",
+  sheet = "Professor Trash Wheel",
+  skip = 1
+) %>%
+  clean_names() %>%
+  select(-starts_with("...")) %>%
+  filter(!is.na(dumpster)) %>%
+  mutate(
+    date = as.Date(date),
+    sports_balls = if ("sports_balls" %in% names(.)) as.integer(round(sports_balls)) else NA_integer_,
+    source = "Professor Trash Wheel"
+  ) %>%
+  select(-any_of(c("month","year")))
+
+head(prof_trash_wheel)
+```
+
+
+## Import & clean 'Gwynnda Trash Wheel'
+```{r}
+gwynnda <- read_excel(
+  "./data/202409 Trash Wheel Collection Data.xlsx",
+  sheet = "Gwynnda Trash Wheel",
+  skip = 1
+) %>%
+  clean_names() %>%
+  select(-starts_with("...")) %>%
+  filter(!is.na(dumpster)) %>%
+  mutate(
+    date = as.Date(date),
+    sports_balls = if ("sports_balls" %in% names(.)) as.integer(round(sports_balls)) else NA_integer_,
+    source = "Gwynnda Trash Wheel"
+  ) %>%
+  select(-any_of(c("month","year")))
+
+head(gwynnda)
+```
+
+
+
+```{r}
+trash_wheel <- bind_rows(
+  mr_trash_wheel,
+  prof_trash_wheel,
+  gwynnda
+)
+
+head(trash_wheel)
+```
+
+## Description of Trash Wheel Data:
+```{r}
+options(scipen = 999)
+
+prof_total_weight <- prof_trash_wheel %>%
+  summarise(total = sum(weight_tons, na.rm = TRUE)) %>%
+  pull(total)
+
+gwyn_june_butts <- gwynnda %>%
+  filter(!is.na(date),
+         date >= as.Date("2022-06-01"),
+         date <= as.Date("2022-06-30")) %>%
+  summarise(total = sum(cigarette_butts, na.rm = TRUE)) %>%
+  pull(total)
+
+```
+
+The combined Trash Wheel dataset contains `r nrow(trash_wheel)` observations, each representing a single dumpster of trash collected from one of Baltimore's trash wheel interceptors.  
+Key variables include `date`, which records the collection date for each dumpster, `weight_tons`, the total weight of trash collected (in tons), and `volume_cubic_yards`, the total volume of trash collected (in cubic yards). Additionally, variables such as `plastic_bottles`, `glass_bottles`, `cigarette_butts`, and `sports_balls` provide detailed counts of specific types of debris removed from the water.
+
+Professor Trash Wheel has collected a total of `r sum(prof_trash_wheel$weight_tons, na.rm = TRUE)` tons of trash based on the available data.  
+Furthermore, Gwynnda removed a total of **`r scales::comma(gwyn_june_butts)`** cigarette butts during June 2022, highlighting how trash composition can vary seasonally and across devices.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 

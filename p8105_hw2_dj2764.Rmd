@@ -6,14 +6,16 @@ output: github_document
 
 # Problem 1
 
+## Load library:
 ```{r setup, message = FALSE, warning = FALSE}
 library(tidyverse)
 library(readxl)
 library(lubridate)
 library(janitor)
+library(scales)
 ```
 
-## Load & check 'pols-month.csv'
+## Load & Check 'pols-month.csv':
 ```{r message = FALSE}
 pols_df = 
   read_csv("./data/pols-month.csv")%>%
@@ -23,7 +25,7 @@ pols_df
 ```
 
 
-## Clean 'pols-month.csv'
+## Clean 'pols-month.csv':
 ```{r}
 pols <- pols_df %>%
   # split mon to integers
@@ -46,7 +48,7 @@ pols %>% head()
 ```
 
 
-## Load & check 'snp.csv'
+## Load & Check 'snp.csv':
 ```{r message = FALSE}
 snp_df = 
   read_csv("./data/snp.csv")%>%
@@ -57,7 +59,7 @@ snp_df
 
 
 
-## Clean 'snp.csv'
+## Clean 'snp.csv':
 ```{r warning = FALSE}
 snp <- snp_df%>%
 separate(date, into = c("month", "day", "year"), sep = "/", convert = TRUE) %>%
@@ -70,12 +72,11 @@ separate(date, into = c("month", "day", "year"), sep = "/", convert = TRUE) %>%
   arrange(year, match(month, tolower(month.name)))  
 
 head(snp)
-
 ```
 
 
 
-## Load & check 'unemployment.csv'
+## Load & check 'unemployment.csv':
 ```{r message = FALSE}
 unemp_df = 
   read_csv("./data/unemployment.csv")%>%
@@ -84,7 +85,7 @@ unemp_df =
 unemp_df
 ```
 
-## Clean 'unemployment.csv'
+## Clean 'unemployment.csv':
 ```{r}
 unemp <- unemp_df %>%
   pivot_longer(
@@ -110,14 +111,13 @@ head(unemp)
 
 
 
-## Join the datasets
+## Join the datasets:
 ```{r}
 final_df <- pols %>%
   left_join(snp, by = c("year", "month")) %>%
   left_join(unemp, by = c("year", "month"))
 
 head(final_df)
-
 ```
 
 
@@ -135,7 +135,7 @@ We combine three monthly datasets: `pols-month` (political composition and the s
 
 # Problem 2
 
-## Import & clean 'Mr. Trash Wheel'
+## Import & Clean 'Mr. Trash Wheel':
 ```{r message=FALSE}
 mr_trash_wheel <- read_excel(
   "./data/202409 Trash Wheel Collection Data.xlsx",
@@ -143,21 +143,21 @@ mr_trash_wheel <- read_excel(
   skip = 1
 ) %>%
   clean_names() %>%
-  select(-starts_with("...")) %>%                 # 去掉无名空列
+  select(-starts_with("...")) %>%                 
   filter(!is.na(dumpster)) %>%
   mutate(
-    date = as.Date(date),                         # 只保留日期
-    # 如果没有 sports_balls 这列，填 NA_integer_
+    date = as.Date(date),                         
+    # 
     sports_balls = if ("sports_balls" %in% names(.)) as.integer(round(sports_balls)) else NA_integer_,
     source = "Mr. Trash Wheel"
   ) %>%
-  select(-any_of(c("month","year")))              # 安全移除（不存在也不报错）
+  select(-any_of(c("month","year")))
 
 head(mr_trash_wheel)
 ```
 
 
-## Import & clean 'Professor Trash Wheel'
+## Import & Clean 'Professor Trash Wheel':
 ```{r}
 prof_trash_wheel <- read_excel(
   "./data/202409 Trash Wheel Collection Data.xlsx",
@@ -178,7 +178,7 @@ head(prof_trash_wheel)
 ```
 
 
-## Import & clean 'Gwynnda Trash Wheel'
+## Import & clean 'Gwynnda Trash Wheel':
 ```{r}
 gwynnda <- read_excel(
   "./data/202409 Trash Wheel Collection Data.xlsx",
@@ -199,7 +199,7 @@ head(gwynnda)
 ```
 
 
-
+# Join the datasets:
 ```{r}
 trash_wheel <- bind_rows(
   mr_trash_wheel,
@@ -224,7 +224,6 @@ gwyn_june_butts <- gwynnda %>%
          date <= as.Date("2022-06-30")) %>%
   summarise(total = sum(cigarette_butts, na.rm = TRUE)) %>%
   pull(total)
-
 ```
 
 The combined Trash Wheel dataset contains `r nrow(trash_wheel)` observations, each representing a single dumpster of trash collected from one of Baltimore's trash wheel interceptors.  
@@ -232,6 +231,168 @@ Key variables include `date`, which records the collection date for each dumpste
 
 Professor Trash Wheel has collected a total of `r sum(prof_trash_wheel$weight_tons, na.rm = TRUE)` tons of trash based on the available data.  
 Furthermore, Gwynnda removed a total of **`r scales::comma(gwyn_june_butts)`** cigarette butts during June 2022, highlighting how trash composition can vary seasonally and across devices.
+
+
+
+
+
+
+
+
+
+
+# Problem 3
+
+## Import datasets:
+```{r message=FALSE}
+zori_raw <- readr::read_csv("./data/Zip_zori_uc_sfrcondomfr_sm_month_NYC.csv")
+zipmap_raw <- readr::read_csv("./data/Zip COdes.csv") %>% clean_names()
+```
+
+## Check for completeness and correctness:
+```{r}
+readr::problems(zori_raw)
+readr::problems(zipmap_raw)
+```
+
+
+## Take care 'Zillow dataset':
+```{r}
+# 5 boroughs' county names
+nyc_counties <- c("Bronx", "Kings", "New York", "Queens", "Richmond")  
+
+# standardize ZIP 
+std_zip <- function(x) stringr::str_pad(as.character(x), width = 5, side = "left", pad = "0")
+date_cols <- names(zori_raw)[grepl("^\\d{4}-\\d{2}-\\d{2}$", names(zori_raw))]
+
+# Zillow dataset
+zori_nyc_long <- zori_raw %>%
+  rename(zip = RegionName,
+         county = CountyName,
+         state = State) %>%
+  mutate(zip = std_zip(zip),
+          county = str_trim(str_remove(county, "\\s*County$")))%>%
+# Long format
+  pivot_longer(
+    cols = all_of(date_cols),
+    names_to  = "date_str",
+    values_to = "zori"
+  ) %>%
+  mutate(
+    # Change to beginning of the month
+    date = floor_date(as.Date(date_str), "month"),
+    borough = case_when(
+      county == "Bronx"    ~ "Bronx",
+      county == "Kings"    ~ "Brooklyn",
+      county == "New York" ~ "Manhattan",
+      county == "Queens"   ~ "Queens",
+      county == "Richmond" ~ "Staten Island",
+      TRUE ~ NA_character_
+    )
+  ) %>%
+
+  
+  filter(state %in% c("NY", "New York"), county %in% nyc_counties) %>%
+  select(zip, borough, county, any_of(c("City","Metro")), date, zori) %>%
+  arrange(zip, date)
+
+# Take out useless variables
+zori_nyc_long <- zori_nyc_long %>% select(-any_of(c("Metro","metro")),- county,- City)
+
+zori_nyc_long
+
+
+```
+
+## Take care 'zip dataset':
+```{r}
+zipmap <- zipmap_raw %>%
+  mutate(
+    zip = std_zip(zip_code),
+    # take out 'county'
+    county  = str_remove(str_to_title(county), "\\s*County$"),
+    borough = recode(county,
+      "Bronx"    = "Bronx",
+      "Kings"    = "Brooklyn",
+      "New York" = "Manhattan",
+      "Queens"   = "Queens",
+      "Richmond" = "Staten Island",
+      .default   = NA_character_
+    )
+  ) %>%
+  select(zip, borough, neighborhood) %>%
+  distinct()
+
+zipmap
+```
+
+
+## Join the Datasets:
+```{r}
+zori_nyc <- zori_nyc_long %>%
+  left_join(zipmap, by = c("zip","borough")) %>%
+  relocate(zip, borough, neighborhood, date, zori)
+
+zori_nyc
+```
+
+
+## Calculation for observation:
+```{r}
+n_obs          <- nrow(zori_nyc)
+n_zip          <- n_distinct(zori_nyc$zip)
+n_neighborhood <- n_distinct(na.omit(zori_nyc$neighborhood))
+zips_in_map_not_in_zori <- setdiff(zipmap$zip, unique(zori_nyc_long$zip)) %>% sort()
+```
+
+
+## Calculation for price drop:
+```{r}
+jan2020 <- zori_nyc %>% filter(date == as.Date("2020-01-01")) %>%
+  select(zip, borough, neighborhood, zori_2020 = zori)
+jan2021 <- zori_nyc %>% filter(date == as.Date("2021-01-01")) %>%
+  select(zip, zori_2021 = zori)
+
+top10_drop_table <- jan2020 %>%
+  left_join(jan2021, by = "zip") %>%
+  mutate(delta = zori_2021 - zori_2020) %>%
+  arrange(delta) %>%
+  slice_head(n = 10) %>%
+  transmute(
+    zip,
+    borough,
+    neighborhood = coalesce(neighborhood, "(missing)"),
+    `Jan 2020` = round(zori_2020, 0),
+    `Jan 2021` = round(zori_2021, 0),
+    `Change (2021 - 2020)` = round(delta, 0)
+  )
+
+top10_drop_table
+```
+
+
+All ten ZIP codes with the largest Jan-2020 → Jan-2021 ZORI drops are in Manhattan, and they’re clustered in high-rent, centrally located neighborhoods (e.g., Lower Manhattan, Lower East Side, Gramercy, Chelsea). Absolute declines range from about $685–$913, which translates to roughly 15–22% off the January 2020 level in these ZIPs. This concentration is consistent with early-pandemic dynamics: remote work and amenity closures reduced demand for core-Manhattan rentals more than for many outer-borough areas. 
+
+## Tidy dataset summary
+
+After cleaning and merging, the final tidy dataset contains **`r nrow(zori_nyc)`** observations.  
+Each row represents a `(ZIP, month)` record with the Zillow Observed Rent Index (`zori`) for one of NYC’s five boroughs.  
+Key variables include: `zip` (5-digit ZIP code), `borough` (NYC borough), `neighborhood` (if available), `date` (month), and `zori` (rental index).
+
+In total, the dataset spans **`r n_distinct(zori_nyc$zip)`** unique ZIP codes and **`r n_distinct(na.omit(zori_nyc$neighborhood))`** unique neighborhoods.  
+ZIPs present in the ZIP–neighborhood file but **absent** from the Zillow ZORI file number **`r length(zips_in_map_not_in_zori)`** (e.g., `r paste(head(zips_in_map_not_in_zori, 8), collapse = ", ")`).  
+These ZIP codes are often excluded because they are non-residential or PO-Box-only areas, newly created/retired ZIPs lacking sufficient history, or have limited listing coverage that prevents a stable index.
+
+
+
+
+
+
+
+
+
+
+
 
 
 

@@ -138,7 +138,7 @@ We combine three monthly datasets: `pols-month` (political composition and the s
 ## Import & Clean 'Mr. Trash Wheel':
 ```{r message=FALSE}
 mr_trash_wheel <- read_excel(
-  "./data/202409 Trash Wheel Collection Data.xlsx",
+  "./data/202509 Trash Wheel Collection Data.xlsx",
   sheet = "Mr. Trash Wheel",
   skip = 1
 ) %>%
@@ -160,7 +160,7 @@ head(mr_trash_wheel)
 ## Import & Clean 'Professor Trash Wheel':
 ```{r}
 prof_trash_wheel <- read_excel(
-  "./data/202409 Trash Wheel Collection Data.xlsx",
+  "./data/202509 Trash Wheel Collection Data.xlsx",
   sheet = "Professor Trash Wheel",
   skip = 1
 ) %>%
@@ -181,8 +181,8 @@ head(prof_trash_wheel)
 ## Import & clean 'Gwynnda Trash Wheel':
 ```{r}
 gwynnda <- read_excel(
-  "./data/202409 Trash Wheel Collection Data.xlsx",
-  sheet = "Gwynnda Trash Wheel",
+  "./data/202509 Trash Wheel Collection Data.xlsx",
+  sheet = "Gwynns Falls Trash Wheel",
   skip = 1
 ) %>%
   clean_names() %>%
@@ -191,7 +191,7 @@ gwynnda <- read_excel(
   mutate(
     date = as.Date(date),
     sports_balls = if ("sports_balls" %in% names(.)) as.integer(round(sports_balls)) else NA_integer_,
-    source = "Gwynnda Trash Wheel"
+    source = "Gwynns Falls Trash Wheel"
   ) %>%
   select(-any_of(c("month","year")))
 

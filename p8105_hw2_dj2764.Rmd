@@ -331,9 +331,8 @@ zipmap
 ```{r}
 zori_nyc <- zori_nyc_long %>%
   left_join(zipmap, by = c("zip","borough")) %>%
-  relocate(zip, borough, neighborhood, date, zori)
-
-zori_nyc
+  relocate(zip, borough, neighborhood, date, zori) %>%
+  filter(!is.na(zori))
 ```
 
 
